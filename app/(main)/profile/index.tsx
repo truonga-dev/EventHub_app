@@ -236,7 +236,7 @@ export default function ProfileScreen() {
                 <TouchableOpacity
                   key={t.eventId}
                   style={styles.ticketCard}
-                  onPress={() => router.push(`/event/${ev.id}` as any)}
+                  onPress={() => router.push(`/qr-checkin?eventId=${ev.id}` as any)}
                 >
                   <Image source={{ uri: ev.image }} style={styles.ticketThumb} />
                   <View style={styles.ticketInfo}>
@@ -244,10 +244,15 @@ export default function ProfileScreen() {
                       {ev.title}
                     </Text>
                     <Text style={styles.ticketMeta}>
-                      {t.quantity} ticket{t.quantity > 1 ? 's' : ''} • {ev.date}
+                      {t.quantity} ticket{t.quantity > 1 ? 's' : ''} •{' '}
+                      {t.checkInStatus === 'checked_in'
+                        ? 'Checked-in'
+                        : t.checkInStatus === 'checked_out'
+                          ? 'Checked-out'
+                          : 'Tap for QR'}
                     </Text>
                   </View>
-                  <Ionicons name="ticket" size={20} color={Colors.primary} />
+                  <Ionicons name="qr-code" size={20} color={Colors.primary} />
                 </TouchableOpacity>
               );
             })}
@@ -256,6 +261,15 @@ export default function ProfileScreen() {
 
         {/* Quick Links */}
         <View style={styles.quickLinks}>
+          <TouchableOpacity
+            style={styles.optionRow}
+            onPress={() => router.push('/qr-checkin' as any)}
+          >
+            <Ionicons name="qr-code-outline" size={20} color={Colors.primary} />
+            <Text style={styles.optionLabel}>QR Check-in / Check-out</Text>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textHint} />
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.optionRow}
             onPress={() => router.push('/bookmarks' as any)}

@@ -33,6 +33,7 @@ interface DrawerMenuProps {
 
 const MENU_ITEMS = [
   { id: 'profile', label: 'My Profile', icon: 'person-outline', route: '/(main)/profile' },
+  { id: 'qr', label: 'QR Check-in', icon: 'qr-code-outline', route: '/qr-checkin' },
   { id: 'message', label: 'Message', icon: 'chatbubble-outline', route: '/messages', badge: 3 },
   { id: 'calendar', label: 'Calendar', icon: 'calendar-outline', route: '/(main)/events' },
   { id: 'bookmark', label: 'Bookmark', icon: 'bookmark-outline', route: '/bookmarks' },

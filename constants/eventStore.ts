@@ -3,10 +3,21 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CURRENT_USER, Event, MOCK_EVENTS } from './MockData';
 
+export interface CheckInLogEntry {
+  action: 'check_in' | 'check_out';
+  time: string;
+  method: 'qr_scan' | 'manual';
+}
+
 export interface Ticket {
   eventId: string;
   quantity: number;
   bookedAt: string;
+  ticketCode: string;
+  checkInStatus: 'not_checked_in' | 'checked_in' | 'checked_out';
+  checkedInAt?: string;
+  checkedOutAt?: string;
+  history: CheckInLogEntry[];
 }
 
 export interface EventFilters {
@@ -253,6 +264,11 @@ interface EventStoreState {
 
   tickets: Ticket[];
   bookTicket: (eventId: string, quantity: number) => void;
+  processQrCheckInOut: (
+    rawCode: string,
+    mode: 'auto' | 'check_in' | 'check_out',
+    method?: 'qr_scan' | 'manual'
+  ) => { ok: boolean; action?: 'check_in' | 'check_out'; eventTitle?: string; message: string };
 
   filters: EventFilters;
   setFilters: (partial: Partial<EventFilters>) => void;
@@ -547,9 +563,17 @@ export const useEventStore = create<EventStoreState>()(
               quantity: nextTickets[existingTicketIndex].quantity + quantity,
             };
           } else {
+            const shortCode = Math.random().toString(36).substring(2, 6).toUpperCase();
             nextTickets = [
               ...state.tickets,
-              { eventId, quantity, bookedAt: new Date().toLocaleDateString() },
+              {
+                eventId,
+                quantity,
+                bookedAt: new Date().toLocaleDateString(),
+                ticketCode: `EVENTHUB-TKT-${eventId}-${shortCode}`,
+                checkInStatus: 'not_checked_in',
+                history: [],
+              },
             ];
           }
 
@@ -559,6 +583,119 @@ export const useEventStore = create<EventStoreState>()(
 
           return { tickets: nextTickets, events: nextEvents };
         }),
+
+      processQrCheckInOut: (rawCode, mode, method = 'qr_scan') => {
+        const cleaned = rawCode.trim();
+        if (!cleaned) {
+          return { ok: false, message: 'Mã QR không hợp lệ.' };
+        }
+
+        const state = get();
+        const nowStr = new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+
+        // Match by exact ticketCode OR by eventId embedded in EVENTHUB-TKT-<eventId>-... / EVENTHUB-EVT-<eventId>
+        let ticketIdx = state.tickets.findIndex(
+          (t) => t.ticketCode?.toLowerCase() === cleaned.toLowerCase() || t.eventId === cleaned
+        );
+
+        let matchedEventId: string | null =
+          ticketIdx >= 0 ? state.tickets[ticketIdx].eventId : null;
+
+        if (!matchedEventId) {
+          const upper = cleaned.toUpperCase();
+          const foundEvent = state.events.find(
+            (ev) =>
+              ev.id.toUpperCase() === upper ||
+              upper.startsWith(`EVENTHUB-TKT-${ev.id.toUpperCase()}`) ||
+              upper === `EVENTHUB-EVT-${ev.id.toUpperCase()}`
+          );
+          if (foundEvent) {
+            matchedEventId = foundEvent.id;
+            ticketIdx = state.tickets.findIndex((t) => t.eventId === foundEvent.id);
+          }
+        }
+
+        if (!matchedEventId) {
+          return {
+            ok: false,
+            message: `Không tìm thấy vé hoặc sự kiện khớp với mã "${cleaned}".`,
+          };
+        }
+
+        const targetEvent = state.events.find((e) => e.id === matchedEventId);
+        const eventTitle = targetEvent?.title || 'EventHub Event';
+
+        let nextTickets = [...state.tickets];
+        if (ticketIdx < 0) {
+          // Auto-issue walk-in QR pass when scanning an event QR code directly
+          const newTicket: Ticket = {
+            eventId: matchedEventId,
+            quantity: 1,
+            bookedAt: new Date().toLocaleDateString(),
+            ticketCode: cleaned.toUpperCase().startsWith('EVENTHUB-')
+              ? cleaned.toUpperCase()
+              : `EVENTHUB-TKT-${matchedEventId}-WALK`,
+            checkInStatus: 'not_checked_in',
+            history: [],
+          };
+          nextTickets.push(newTicket);
+          ticketIdx = nextTickets.length - 1;
+        }
+
+        const current = nextTickets[ticketIdx];
+        const currentStatus = current.checkInStatus || 'not_checked_in';
+        const resolvedAction: 'check_in' | 'check_out' =
+          mode === 'auto'
+            ? currentStatus === 'checked_in'
+              ? 'check_out'
+              : 'check_in'
+            : mode;
+
+        if (resolvedAction === 'check_in' && currentStatus === 'checked_in') {
+          return {
+            ok: false,
+            eventTitle,
+            message: `Bạn đã Check-in sự kiện "${eventTitle}" lúc ${current.checkedInAt || 'trước đó'}. Hãy chuyển sang Check-out khi rời đi.`,
+          };
+        }
+
+        if (resolvedAction === 'check_out' && currentStatus !== 'checked_in') {
+          return {
+            ok: false,
+            eventTitle,
+            message: `Bạn cần Check-in sự kiện "${eventTitle}" trước khi Check-out.`,
+          };
+        }
+
+        const updatedTicket: Ticket = {
+          ...current,
+          ticketCode: current.ticketCode || `EVENTHUB-TKT-${current.eventId}-PASS`,
+          checkInStatus: resolvedAction === 'check_in' ? 'checked_in' : 'checked_out',
+          checkedInAt: resolvedAction === 'check_in' ? nowStr : current.checkedInAt,
+          checkedOutAt: resolvedAction === 'check_out' ? nowStr : current.checkedOutAt,
+          history: [
+            { action: resolvedAction, time: nowStr, method },
+            ...(current.history || []),
+          ],
+        };
+
+        nextTickets[ticketIdx] = updatedTicket;
+        set({ tickets: nextTickets });
+
+        return {
+          ok: true,
+          action: resolvedAction,
+          eventTitle,
+          message:
+            resolvedAction === 'check_in'
+              ? `Check-in thành công tại "${eventTitle}" lúc ${nowStr}!`
+              : `Check-out thành công khỏi "${eventTitle}" lúc ${nowStr}!`,
+        };
+      },
 
       filters: DEFAULT_FILTERS,
       setFilters: (partial) =>
@@ -684,9 +821,29 @@ export const useEventStore = create<EventStoreState>()(
           ? persistedAccounts
           : [...SEEDED_ACCOUNTS, ...persistedAccounts];
 
+        const persistedEvents = persisted.events || [];
+        const existingEventIds = new Set(persistedEvents.map((e) => e.id));
+        const missingMockEvents = MOCK_EVENTS.filter((e) => !existingEventIds.has(e.id));
+        const mergedEvents = [
+          ...persistedEvents.map((ev) => {
+            const fresh = MOCK_EVENTS.find((m) => m.id === ev.id);
+            return fresh ? { ...fresh, goingCount: Math.max(ev.goingCount, fresh.goingCount) } : ev;
+          }),
+          ...missingMockEvents,
+        ];
+
+        const migratedTickets = (persisted.tickets || []).map((t) => ({
+          ...t,
+          ticketCode: t.ticketCode || `EVENTHUB-TKT-${t.eventId}-PASS`,
+          checkInStatus: t.checkInStatus || 'not_checked_in',
+          history: t.history || [],
+        }));
+
         return {
           ...currentState,
           ...persisted,
+          events: mergedEvents.length > 0 ? mergedEvents : MOCK_EVENTS,
+          tickets: migratedTickets,
           registeredAccounts: mergedAccounts,
         };
       },

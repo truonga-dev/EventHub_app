@@ -38,6 +38,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [onlySelectedCity, setOnlySelectedCity] = useState(true);
 
   const events = useEventStore((state) => state.events);
   const bookmarkedEventIds = useEventStore((state) => state.bookmarkedEventIds);
@@ -55,14 +56,30 @@ export default function HomeScreen() {
   }, []);
 
   const filteredEvents = useMemo(() => {
-    return events.filter((e) => {
+    const cityKeyword = selectedLocation.split(',')[0].trim().toLowerCase();
+
+    const baseFiltered = events.filter((e) => {
       const matchesHomeCategory = activeCategory === 'all' || e.category === activeCategory;
       const matchesFilterCategories =
         filters.categories.length === 0 || filters.categories.includes(e.category);
       const matchesPrice = e.price >= filters.minPrice && e.price <= filters.maxPrice;
       return matchesHomeCategory && matchesFilterCategories && matchesPrice;
     });
-  }, [events, activeCategory, filters]);
+
+    const inCity = baseFiltered.filter(
+      (e) =>
+        (e.city && e.city.toLowerCase().includes(cityKeyword)) ||
+        e.location.toLowerCase().includes(cityKeyword)
+    );
+
+    if (onlySelectedCity && inCity.length > 0) {
+      return inCity;
+    }
+
+    // Otherwise show city matches first followed by other events
+    const others = baseFiltered.filter((e) => !inCity.includes(e));
+    return [...inCity, ...others];
+  }, [events, activeCategory, filters, selectedLocation, onlySelectedCity]);
 
   const activeFilterCount =
     filters.categories.length +
@@ -283,7 +300,22 @@ export default function HomeScreen() {
 
           {/* ── Nearby You ──────────────────────────── */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Nearby You</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.sectionTitle}>Nearby You</Text>
+              <TouchableOpacity
+                onPress={() => setOnlySelectedCity((prev) => !prev)}
+                style={{
+                  backgroundColor: 'rgba(86, 105, 255, 0.1)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 3,
+                  borderRadius: 12,
+                }}
+              >
+                <Text style={{ fontFamily: FontFamily.medium, fontSize: 11, color: Colors.primary }}>
+                  {onlySelectedCity ? selectedLocation.split(',')[0] : 'All Cities'}
+                </Text>
+              </TouchableOpacity>
+            </View>
             <TouchableOpacity
               style={styles.seeAllRow}
               onPress={() => router.push('/(main)/(home)/see-all' as any)}

@@ -36,7 +36,9 @@ export default function EventDetailsScreen() {
 
   const followedOrganizers = useEventStore((state) => state.followedOrganizers);
   const toggleFollowOrganizer = useEventStore((state) => state.toggleFollowOrganizer);
+  const tickets = useEventStore((state) => state.tickets);
   const isFollowing = followedOrganizers.includes(event.organizer);
+  const userTicket = tickets.find((t) => t.eventId === event.id);
 
   const [isBookingModalVisible, setIsBookingModalVisible] = useState(false);
   const [isShareModalVisible, setIsShareModalVisible] = useState(false);
@@ -114,6 +116,31 @@ export default function EventDetailsScreen() {
         {/* Main Content */}
         <View style={styles.contentWrapper}>
           <Text style={styles.title}>{event.title}</Text>
+
+          {userTicket && (
+            <TouchableOpacity
+              style={styles.qrBanner}
+              activeOpacity={0.85}
+              onPress={() => router.push(`/qr-checkin?eventId=${event.id}` as any)}
+            >
+              <View style={styles.qrBannerIcon}>
+                <Ionicons name="qr-code" size={22} color={Colors.white} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.qrBannerTitle}>
+                  QR Check-in / Check-out ({userTicket.quantity} vé)
+                </Text>
+                <Text style={styles.qrBannerSub}>
+                  {userTicket.checkInStatus === 'checked_in'
+                    ? `Đã Check-in lúc ${userTicket.checkedInAt || ''} • Bấm để Check-out`
+                    : userTicket.checkInStatus === 'checked_out'
+                      ? `Đã Check-out lúc ${userTicket.checkedOutAt || ''}`
+                      : 'Bấm để mở mã QR Check-in tại sự kiện'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.primary} />
+            </TouchableOpacity>
+          )}
 
           {/* Date Row */}
           <View style={styles.infoRow}>
@@ -330,6 +357,36 @@ const styles = StyleSheet.create({
     lineHeight: 42,
     color: Colors.textPrimary,
     marginBottom: Spacing.xl,
+  },
+  qrBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'rgba(86, 105, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(86, 105, 255, 0.25)',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: Spacing.lg,
+  },
+  qrBannerIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrBannerTitle: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  qrBannerSub: {
+    fontFamily: FontFamily.regular,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
   },
   infoRow: {
     flexDirection: 'row',

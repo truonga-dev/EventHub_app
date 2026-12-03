@@ -2,7 +2,7 @@
  * Map View Screen
  * Figma: Map View (node 704:6470)
  */
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -37,7 +37,22 @@ export default function MapScreen() {
   const events = useEventStore((state) => state.events);
   const bookmarkedEventIds = useEventStore((state) => state.bookmarkedEventIds);
   const toggleBookmark = useEventStore((state) => state.toggleBookmark);
+  const selectedCoords = useEventStore((state) => state.selectedCoords);
   const setSelectedLocation = useEventStore((state) => state.setSelectedLocation);
+
+  useEffect(() => {
+    if (selectedCoords) {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: selectedCoords.latitude,
+          longitude: selectedCoords.longitude,
+          latitudeDelta: 0.08,
+          longitudeDelta: 0.08,
+        },
+        450
+      );
+    }
+  }, [selectedCoords]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);

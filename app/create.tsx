@@ -79,6 +79,8 @@ export default function CreateEventScreen() {
       fullTime: `Thursday, ${time.trim() || '7:00 PM'}`,
       locationName: locationName.trim(),
       location: location.trim() || 'New York, USA',
+      city: location.trim() || 'New York, USA',
+      placeType: category === 'food' ? 'restaurant' : 'event',
       image: coverImage,
       category,
       price: numericPrice,

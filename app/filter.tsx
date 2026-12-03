@@ -20,6 +20,7 @@ import { Spacing, BorderRadius, Layout, Shadow } from '../constants/Spacing';
 import { FontFamily, FontSize } from '../constants/Typography';
 import { CATEGORIES } from '../constants/MockData';
 import { useEventStore, DEFAULT_FILTERS } from '../constants/eventStore';
+import LocationPickerModal from '../components/modals/LocationPickerModal';
 
 const TIME_OPTIONS = [
   { id: 'today', label: 'Today' },
@@ -27,7 +28,6 @@ const TIME_OPTIONS = [
   { id: 'this_week', label: 'This week' },
 ] as const;
 
-const LOCATIONS = ['New York, USA', 'London, UK', 'San Francisco, CA', 'Santa Cruz, CA'];
 const CALENDAR_DATES = ['14 Dec 2026', '20 Dec 2026', '28 Dec 2026', '05 Jan 2027'];
 const HISTOGRAM_BARS = [19, 51, 38, 29, 25, 29, 38, 29, 25, 29, 38];
 
@@ -36,6 +36,7 @@ export default function FilterScreen() {
   const storedFilters = useEventStore((state) => state.filters);
   const setFilters = useEventStore((state) => state.setFilters);
   const resetFilters = useEventStore((state) => state.resetFilters);
+  const setSelectedLocation = useEventStore((state) => state.setSelectedLocation);
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>(storedFilters.categories);
   const [selectedTime, setSelectedTime] = useState<'today' | 'tomorrow' | 'this_week' | null>(
@@ -272,43 +273,21 @@ export default function FilterScreen() {
         </View>
       </View>
 
-      {/* Location Picker Modal */}
-      <Modal
+      {/* Location Picker Modal (GPS + Search) */}
+      <LocationPickerModal
         visible={showLocationPicker}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowLocationPicker(false)}
-      >
-        <TouchableWithoutFeedback onPress={() => setShowLocationPicker(false)}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.pickerModal}>
-              <Text style={styles.pickerTitle}>Choose Location</Text>
-              {LOCATIONS.map((loc) => (
-                <TouchableOpacity
-                  key={loc}
-                  style={styles.pickerOption}
-                  onPress={() => {
-                    setLocation(loc);
-                    setShowLocationPicker(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.pickerOptionText,
-                      loc === location && styles.pickerOptionTextActive,
-                    ]}
-                  >
-                    {loc}
-                  </Text>
-                  {loc === location && (
-                    <Ionicons name="checkmark" size={18} color={Colors.primary} />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+        currentLocation={location}
+        onClose={() => setShowLocationPicker(false)}
+        onSelect={(payload) => {
+          setLocation(payload.label);
+          setSelectedLocation(
+            payload.label,
+            payload.latitude != null && payload.longitude != null
+              ? { latitude: payload.latitude, longitude: payload.longitude }
+              : undefined
+          );
+        }}
+      />
 
       {/* Calendar Date Picker Modal */}
       <Modal

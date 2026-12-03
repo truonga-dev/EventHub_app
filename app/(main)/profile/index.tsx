@@ -13,10 +13,12 @@ import {
   Modal,
   TextInput,
   TouchableWithoutFeedback,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../../../constants/Colors';
 import { Spacing, BorderRadius, Layout, Shadow } from '../../../constants/Spacing';
 import { FontFamily, FontSize } from '../../../constants/Typography';
@@ -38,16 +40,77 @@ export default function ProfileScreen() {
   const [interestModalVisible, setInterestModalVisible] = useState(false);
   const [draftName, setDraftName] = useState(user.name);
   const [draftAbout, setDraftAbout] = useState(user.about);
+  const [draftAvatar, setDraftAvatar] = useState(user.avatar);
+
+  const pickImageFromLibrary = async (applyImmediately: boolean) => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(
+        'Chưa cấp quyền thư viện ảnh',
+        'Vui lòng cho phép ứng dụng truy cập ảnh trong cài đặt thiết bị.'
+      );
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]?.uri) {
+      const uri = result.assets[0].uri;
+      setDraftAvatar(uri);
+      if (applyImmediately) {
+        updateProfile({ avatar: uri });
+      }
+    }
+  };
+
+  const takePhotoWithCamera = async (applyImmediately: boolean) => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(
+        'Chưa cấp quyền Camera',
+        'Vui lòng cho phép ứng dụng sử dụng camera trong cài đặt thiết bị.'
+      );
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]?.uri) {
+      const uri = result.assets[0].uri;
+      setDraftAvatar(uri);
+      if (applyImmediately) {
+        updateProfile({ avatar: uri });
+      }
+    }
+  };
+
+  const handleChangeAvatar = (applyImmediately: boolean) => {
+    Alert.alert('Đổi ảnh đại diện', 'Chọn nguồn ảnh', [
+      { text: 'Chọn từ thư viện', onPress: () => pickImageFromLibrary(applyImmediately) },
+      { text: 'Chụp ảnh mới', onPress: () => takePhotoWithCamera(applyImmediately) },
+      { text: 'Hủy', style: 'cancel' },
+    ]);
+  };
 
   const handleOpenEdit = () => {
     setDraftName(user.name);
     setDraftAbout(user.about);
+    setDraftAvatar(user.avatar);
     setEditModalVisible(true);
   };
 
   const handleSaveProfile = () => {
     if (draftName.trim()) {
-      updateProfile({ name: draftName.trim(), about: draftAbout.trim() });
+      updateProfile({
+        name: draftName.trim(),
+        about: draftAbout.trim(),
+        avatar: draftAvatar,
+      });
     }
     setEditModalVisible(false);
   };
@@ -72,7 +135,16 @@ export default function ProfileScreen() {
 
         {/* Avatar & Name */}
         <View style={styles.profileHeader}>
-          <Image source={{ uri: user.avatar }} style={styles.avatar} />
+          <TouchableOpacity
+            style={styles.avatarWrapper}
+            activeOpacity={0.85}
+            onPress={() => handleChangeAvatar(true)}
+          >
+            <Image source={{ uri: user.avatar }} style={styles.avatar} />
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera" size={16} color={Colors.white} />
+            </View>
+          </TouchableOpacity>
           <View style={styles.nameRow}>
             <Text style={styles.userName}>{user.name}</Text>
             {user.isPro && (
@@ -238,6 +310,18 @@ export default function ProfileScreen() {
             <TouchableWithoutFeedback>
               <View style={styles.modalBox}>
                 <Text style={styles.modalTitle}>Edit Profile</Text>
+                <TouchableOpacity
+                  style={styles.modalAvatarRow}
+                  activeOpacity={0.8}
+                  onPress={() => handleChangeAvatar(false)}
+                >
+                  <Image source={{ uri: draftAvatar }} style={styles.modalAvatar} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.changePhotoTitle}>Change Profile Photo</Text>
+                    <Text style={styles.changePhotoSub}>Chọn ảnh từ thư viện hoặc chụp mới</Text>
+                  </View>
+                  <Ionicons name="camera-outline" size={22} color={Colors.primary} />
+                </TouchableOpacity>
                 <Text style={styles.inputLabel}>Full Name</Text>
                 <TextInput
                   style={styles.modalInput}
@@ -351,11 +435,52 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     marginBottom: Spacing.xl,
   },
+  avatarWrapper: {
+    position: 'relative',
+    marginBottom: Spacing.md,
+  },
   avatar: {
     width: 96,
     height: 96,
     borderRadius: 48,
+  },
+  cameraBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2.5,
+    borderColor: Colors.white,
+  },
+  modalAvatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F6F7FF',
+    padding: 10,
+    borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
+  },
+  modalAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  changePhotoTitle: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  changePhotoSub: {
+    fontFamily: FontFamily.regular,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
   },
   nameRow: {
     flexDirection: 'row',

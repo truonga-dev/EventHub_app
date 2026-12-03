@@ -12,8 +12,10 @@ import {
   FlatList,
   Image,
   TextInput,
+  Alert,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +37,7 @@ export default function MapScreen() {
   const events = useEventStore((state) => state.events);
   const bookmarkedEventIds = useEventStore((state) => state.bookmarkedEventIds);
   const toggleBookmark = useEventStore((state) => state.toggleBookmark);
+  const setSelectedLocation = useEventStore((state) => state.setSelectedLocation);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -60,7 +63,42 @@ export default function MapScreen() {
     flatListRef.current?.scrollToIndex({ index, animated: true });
   };
 
-  const handleRecenter = () => {
+  const handleRecenter = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        const { latitude, longitude } = pos.coords;
+        mapRef.current?.animateToRegion(
+          {
+            latitude,
+            longitude,
+            latitudeDelta: 0.04,
+            longitudeDelta: 0.04,
+          },
+          400
+        );
+        try {
+          const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+          if (places?.[0]) {
+            const p = places[0];
+            const city = p.city || p.subregion || p.region;
+            const country = p.country;
+            if (city && country) {
+              setSelectedLocation(`${city}, ${country}`, { latitude, longitude });
+            }
+          }
+        } catch {
+          // Ignore reverse geocode errors
+        }
+        return;
+      }
+    } catch {
+      // Fallback to active event
+    }
+
     const target = filteredEvents[activeIndex] || initialEvent;
     if (target) {
       mapRef.current?.animateToRegion(
@@ -72,6 +110,7 @@ export default function MapScreen() {
         },
         350
       );
+      Alert.alert('Vị trí sự kiện', `Đang hiển thị vị trí: ${target.locationName}`);
     }
   };
 

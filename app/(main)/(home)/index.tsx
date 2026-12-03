@@ -25,12 +25,11 @@ import { FontFamily, FontSize } from '../../../constants/Typography';
 import { CATEGORIES, Event } from '../../../constants/MockData';
 import EventListItem from '../../../components/cards/EventListItem';
 import DrawerMenu from '../../../components/common/DrawerMenu';
+import LocationPickerModal from '../../../components/modals/LocationPickerModal';
 import { useEventStore } from '../../../constants/eventStore';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = width * 0.64;
-
-const LOCATIONS = ['New York, USA', 'London, UK', 'San Francisco, CA', 'Santa Cruz, CA'];
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -303,46 +302,20 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* ── Location Picker Modal ───────────────── */}
-      <Modal
+      {/* ── Location Picker Modal (GPS + Search) ── */}
+      <LocationPickerModal
         visible={isLocationModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsLocationModalOpen(false)}
-      >
-        <TouchableWithoutFeedback onPress={() => setIsLocationModalOpen(false)}>
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback>
-              <View style={styles.locationModal}>
-                <Text style={styles.locationModalTitle}>Select Location</Text>
-                {LOCATIONS.map((loc) => {
-                  const active = loc === selectedLocation;
-                  return (
-                    <TouchableOpacity
-                      key={loc}
-                      style={[styles.locationOption, active && styles.locationOptionActive]}
-                      onPress={() => {
-                        setSelectedLocation(loc);
-                        setIsLocationModalOpen(false);
-                      }}
-                    >
-                      <Ionicons
-                        name="location"
-                        size={18}
-                        color={active ? Colors.primary : Colors.textSecondary}
-                      />
-                      <Text style={[styles.locationOptionText, active && styles.locationOptionTextActive]}>
-                        {loc}
-                      </Text>
-                      {active && <Ionicons name="checkmark" size={18} color={Colors.primary} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+        currentLocation={selectedLocation}
+        onClose={() => setIsLocationModalOpen(false)}
+        onSelect={(payload) => {
+          setSelectedLocation(
+            payload.label,
+            payload.latitude != null && payload.longitude != null
+              ? { latitude: payload.latitude, longitude: payload.longitude }
+              : undefined
+          );
+        }}
+      />
 
       {/* ── Drawer Menu ─────────────────────────── */}
       <DrawerMenu visible={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />

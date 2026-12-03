@@ -259,7 +259,8 @@ interface EventStoreState {
   resetFilters: () => void;
 
   selectedLocation: string;
-  setSelectedLocation: (location: string) => void;
+  selectedCoords: { latitude: number; longitude: number } | null;
+  setSelectedLocation: (location: string, coords?: { latitude: number; longitude: number } | null) => void;
 
   // Active user profile
   user: UserProfile;
@@ -567,7 +568,13 @@ export const useEventStore = create<EventStoreState>()(
       resetFilters: () => set({ filters: DEFAULT_FILTERS }),
 
       selectedLocation: 'New York, USA',
-      setSelectedLocation: (selectedLocation) => set({ selectedLocation }),
+      selectedCoords: { latitude: 40.7128, longitude: -74.006 },
+      setSelectedLocation: (selectedLocation, coords) =>
+        set((state) => ({
+          selectedLocation,
+          selectedCoords: coords !== undefined ? coords : state.selectedCoords,
+          filters: { ...state.filters, location: selectedLocation },
+        })),
 
       // ─── User Profile ──────────────────────────────────────
       user: DEFAULT_PROFILE,

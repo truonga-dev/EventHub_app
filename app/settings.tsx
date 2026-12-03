@@ -1,7 +1,7 @@
 /**
- * Settings Screen
+ * Settings Screen — Persisted Preferences
  */
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, Switch, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -9,12 +9,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
 import { Spacing, Layout } from '../constants/Spacing';
 import { FontFamily, FontSize } from '../constants/Typography';
+import { useEventStore } from '../constants/eventStore';
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const [pushNotifs, setPushNotifs] = useState(true);
-  const [locationServices, setLocationServices] = useState(true);
-  const [emailDigest, setEmailDigest] = useState(false);
+  const settings = useEventStore((state) => state.settings);
+  const updateSettings = useEventStore((state) => state.updateSettings);
+  const user = useEventStore((state) => state.user);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -30,8 +31,8 @@ export default function SettingsScreen() {
         <View style={styles.row}>
           <Text style={styles.rowText}>Push Notifications</Text>
           <Switch
-            value={pushNotifs}
-            onValueChange={setPushNotifs}
+            value={settings.pushNotifs}
+            onValueChange={(v) => updateSettings({ pushNotifs: v })}
             trackColor={{ false: '#E0E0E0', true: Colors.primary }}
             thumbColor={Colors.white}
           />
@@ -39,8 +40,8 @@ export default function SettingsScreen() {
         <View style={styles.row}>
           <Text style={styles.rowText}>Location Services</Text>
           <Switch
-            value={locationServices}
-            onValueChange={setLocationServices}
+            value={settings.locationServices}
+            onValueChange={(v) => updateSettings({ locationServices: v })}
             trackColor={{ false: '#E0E0E0', true: Colors.primary }}
             thumbColor={Colors.white}
           />
@@ -48,14 +49,18 @@ export default function SettingsScreen() {
         <View style={styles.row}>
           <Text style={styles.rowText}>Weekly Event Digest Email</Text>
           <Switch
-            value={emailDigest}
-            onValueChange={setEmailDigest}
+            value={settings.emailDigest}
+            onValueChange={(v) => updateSettings({ emailDigest: v })}
             trackColor={{ false: '#E0E0E0', true: Colors.primary }}
             thumbColor={Colors.white}
           />
         </View>
 
         <Text style={[styles.sectionLabel, { marginTop: Spacing.xl }]}>ACCOUNT</Text>
+        <View style={styles.row}>
+          <Text style={styles.rowText}>Signed in as</Text>
+          <Text style={styles.versionText}>{user.email}</Text>
+        </View>
         <TouchableOpacity
           style={styles.row}
           onPress={() => router.push('/(auth)/reset-password' as any)}
@@ -65,7 +70,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.row}
-          onPress={() => Alert.alert('EventHub', 'Version 1.0.0 (Expo SDK 58)')}
+          onPress={() => Alert.alert('EventHub', 'Version 1.0.0 (Expo SDK 58 • MIT License)')}
         >
           <Text style={styles.rowText}>About EventHub</Text>
           <Text style={styles.versionText}>v1.0.0</Text>

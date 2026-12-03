@@ -28,6 +28,7 @@ export default function ProfileScreen() {
   const user = useEventStore((state) => state.user);
   const updateProfile = useEventStore((state) => state.updateProfile);
   const toggleInterest = useEventStore((state) => state.toggleInterest);
+  const signOut = useEventStore((state) => state.signOut);
   const tickets = useEventStore((state) => state.tickets);
   const events = useEventStore((state) => state.events);
   const bookmarkedEventIds = useEventStore((state) => state.bookmarkedEventIds);
@@ -214,7 +215,10 @@ export default function ProfileScreen() {
 
           <TouchableOpacity
             style={[styles.optionRow, styles.signOutRow]}
-            onPress={() => router.replace('/(auth)/sign-in' as any)}
+            onPress={() => {
+              signOut();
+              router.replace('/(auth)/sign-in' as any);
+            }}
           >
             <Ionicons name="log-out-outline" size={20} color={Colors.coral} />
             <Text style={[styles.optionLabel, { color: Colors.coral }]}>Sign Out</Text>

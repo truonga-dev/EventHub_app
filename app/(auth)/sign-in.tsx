@@ -1,19 +1,19 @@
 /**
- * Sign In Screen
- * Figma: Auth / Sign in
+ * Sign In Screen — Real Authentication with Persistent Account Store
+ * Figma: Auth / Sign in (node 704:7752)
  */
 import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  TextInput,
   TouchableOpacity,
-  ScrollView,
-  Image,
   Switch,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
+  ScrollView,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,18 +22,38 @@ import { Colors } from '../../constants/Colors';
 import { Spacing, BorderRadius, Layout, Shadow } from '../../constants/Spacing';
 import { FontFamily, FontSize } from '../../constants/Typography';
 import EventHubLogo from '../../components/common/EventHubLogo';
+import { useEventStore } from '../../constants/eventStore';
 
 export default function SignInScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const signIn = useEventStore((state) => state.signIn);
+  const signInWithProvider = useEventStore((state) => state.signInWithProvider);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const insets = useSafeAreaInsets();
+  const [rememberMe, setRememberMe] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleSignIn = () => {
-    // TODO: integrate real auth
+    setErrorMsg('');
+    const result = signIn(email, password, rememberMe);
+    if (!result.ok) {
+      setErrorMsg(result.error || 'Đăng nhập thất bại.');
+      return;
+    }
     router.replace('/(main)' as any);
+  };
+
+  const handleSocialLogin = (provider: 'Google' | 'Facebook') => {
+    setErrorMsg('');
+    const result = signInWithProvider(provider);
+    if (result.ok) {
+      router.replace('/(main)' as any);
+    } else {
+      Alert.alert('Login Failed', result.error || 'Unable to sign in.');
+    }
   };
 
   return (
@@ -42,17 +62,24 @@ export default function SignInScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingTop: Math.max(insets.top + 20, 60) }]}
-        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.scrollContent, { paddingTop: Math.max(insets.top + 24, 56) }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Logo */}
         <View style={styles.logoContainer}>
-          <EventHubLogo scale={0.9} />
+          <EventHubLogo scale={1.1} withText />
         </View>
 
-        {/* Title */}
         <Text style={styles.title}>Sign in</Text>
+
+        {/* Inline Error Banner */}
+        {errorMsg ? (
+          <View style={styles.errorBox}>
+            <Ionicons name="alert-circle" size={18} color={Colors.coral} />
+            <Text style={styles.errorText}>{errorMsg}</Text>
+          </View>
+        ) : null}
 
         {/* Email Input */}
         <View style={styles.inputWrapper}>
@@ -62,9 +89,13 @@ export default function SignInScreen() {
             placeholder="abc@email.com"
             placeholderTextColor={Colors.textHint}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(t) => {
+              setEmail(t);
+              if (errorMsg) setErrorMsg('');
+            }}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoCorrect={false}
           />
         </View>
 
@@ -76,10 +107,14 @@ export default function SignInScreen() {
             placeholder="Your password"
             placeholderTextColor={Colors.textHint}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(t) => {
+              setPassword(t);
+              if (errorMsg) setErrorMsg('');
+            }}
             secureTextEntry={!showPassword}
+            autoCapitalize="none"
           />
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+          <TouchableOpacity onPress={() => setShowPassword((prev) => !prev)}>
             <Ionicons
               name={showPassword ? 'eye-outline' : 'eye-off-outline'}
               size={20}
@@ -88,15 +123,14 @@ export default function SignInScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Remember Me / Forgot Password */}
-        <View style={styles.rememberRow}>
-          <View style={styles.rememberLeft}>
+        {/* Remember Me & Forgot Password */}
+        <View style={styles.rowBetween}>
+          <View style={styles.rememberRow}>
             <Switch
               value={rememberMe}
               onValueChange={setRememberMe}
-              trackColor={{ false: Colors.border, true: Colors.primary }}
+              trackColor={{ false: '#E0E0E0', true: Colors.primary }}
               thumbColor={Colors.white}
-              style={styles.switch}
             />
             <Text style={styles.rememberText}>Remember Me</Text>
           </View>
@@ -106,9 +140,12 @@ export default function SignInScreen() {
         </View>
 
         {/* Sign In Button */}
-        <TouchableOpacity style={styles.primaryButton} onPress={handleSignIn} activeOpacity={0.8}>
+        <TouchableOpacity style={styles.primaryButton} onPress={handleSignIn} activeOpacity={0.85}>
+          <View style={{ width: 28 }} />
           <Text style={styles.primaryButtonText}>SIGN IN</Text>
-          <Ionicons name="arrow-forward" size={18} color={Colors.white} />
+          <View style={styles.arrowCircle}>
+            <Ionicons name="arrow-forward" size={16} color={Colors.white} />
+          </View>
         </TouchableOpacity>
 
         {/* Divider */}
@@ -122,7 +159,7 @@ export default function SignInScreen() {
         <TouchableOpacity
           style={styles.socialButton}
           activeOpacity={0.8}
-          onPress={() => router.replace('/(main)' as any)}
+          onPress={() => handleSocialLogin('Google')}
         >
           <Text style={styles.googleG}>G</Text>
           <Text style={styles.socialButtonText}>Login with Google</Text>
@@ -132,7 +169,7 @@ export default function SignInScreen() {
         <TouchableOpacity
           style={[styles.socialButton, { marginTop: Spacing.md }]}
           activeOpacity={0.8}
-          onPress={() => router.replace('/(main)' as any)}
+          onPress={() => handleSocialLogin('Facebook')}
         >
           <Text style={styles.facebookF}>f</Text>
           <Text style={styles.socialButtonText}>Login with Facebook</Text>
@@ -165,10 +202,28 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   title: {
-    fontFamily: FontFamily.bold,
-    fontSize: FontSize['2xl'],
+    fontFamily: FontFamily.semiBold,
+    fontSize: 24,
     color: Colors.textPrimary,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(240, 99, 90, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 99, 90, 0.35)',
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: Spacing.md,
+  },
+  errorText: {
+    flex: 1,
+    fontFamily: FontFamily.medium,
+    fontSize: FontSize.sm,
+    color: Colors.coral,
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -189,88 +244,95 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     color: Colors.textPrimary,
   },
-  eyeIcon: {
-    padding: Spacing.xs,
-  },
-  rememberRow: {
+  rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: Spacing.xl,
+    marginTop: 4,
   },
-  rememberLeft: {
+  rememberRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  switch: {
-    transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }],
+    gap: 8,
   },
   rememberText: {
-    fontFamily: FontFamily.medium,
+    fontFamily: FontFamily.regular,
     fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+    color: Colors.textPrimary,
   },
   forgotText: {
-    fontFamily: FontFamily.medium,
+    fontFamily: FontFamily.regular,
     fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+    color: Colors.textPrimary,
   },
   primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.xl,
-    height: Layout.buttonHeight,
-    gap: Spacing.sm,
+    borderRadius: 15,
+    height: 58,
+    paddingHorizontal: 14,
+    marginHorizontal: Spacing.md,
     ...Shadow.lg,
-    marginBottom: Spacing.xl,
   },
   primaryButtonText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: FontSize.base,
+    fontFamily: FontFamily.medium,
+    fontSize: 16,
     color: Colors.white,
     letterSpacing: 1,
+  },
+  arrowCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#3D56F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: Spacing.xl,
-    gap: Spacing.md,
+    marginVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.borderLight,
   },
   dividerText: {
     fontFamily: FontFamily.medium,
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+    fontSize: FontSize.md,
+    color: Colors.textLight,
+    marginHorizontal: Spacing.md,
   },
   socialButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    height: 56,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.xl,
-    height: Layout.inputHeight,
+    borderColor: Colors.borderLight,
     gap: Spacing.md,
+    marginHorizontal: Spacing.md,
+    ...Shadow.sm,
   },
   googleG: {
     fontFamily: FontFamily.bold,
-    fontSize: FontSize.lg,
+    fontSize: 20,
     color: '#DB4437',
   },
   facebookF: {
     fontFamily: FontFamily.bold,
-    fontSize: FontSize.lg,
+    fontSize: 22,
     color: '#1877F2',
   },
   socialButtonText: {
-    fontFamily: FontFamily.medium,
+    fontFamily: FontFamily.regular,
     fontSize: FontSize.base,
     color: Colors.textPrimary,
   },
@@ -281,12 +343,12 @@ const styles = StyleSheet.create({
   },
   signUpText: {
     fontFamily: FontFamily.regular,
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
+    fontSize: FontSize.base,
+    color: Colors.textPrimary,
   },
   signUpLink: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: FontSize.sm,
+    fontFamily: FontFamily.medium,
+    fontSize: FontSize.base,
     color: Colors.primary,
   },
 });

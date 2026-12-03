@@ -1,43 +1,43 @@
 /**
  * index.tsx — Entry Point
- * Determines initial route: onboarding vs. auth vs. main
+ * Determines initial route: onboarding vs. auth vs. main using persisted session
  */
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import EventHubLogo from '../components/common/EventHubLogo';
 import { Colors } from '../constants/Colors';
 
-const { width, height } = Dimensions.get('window');
-
 export default function Index() {
   const [destination, setDestination] = useState<string | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
-    checkInitialRoute();
-  }, []);
+    let mounted = true;
+    const checkInitialRoute = async () => {
+      try {
+        const hasSeenOnboarding = await AsyncStorage.getItem('hasSeenOnboarding');
+        const userToken = await AsyncStorage.getItem('userToken');
 
-  const checkInitialRoute = async () => {
-    try {
-      const hasSeenOnboarding = await AsyncStorage.getItem('hasSeenOnboarding');
-      const userToken = await AsyncStorage.getItem('userToken');
+        await new Promise((resolve) => setTimeout(resolve, 1200));
 
-      // Show Splash Screen briefly to match Figma
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      if (!hasSeenOnboarding) {
-        setDestination('/(onboarding)');
-      } else if (!userToken) {
-        setDestination('/(auth)/sign-in');
-      } else {
-        setDestination('/(main)');
+        if (!mounted) return;
+        if (!hasSeenOnboarding) {
+          setDestination('/(onboarding)');
+        } else if (!userToken) {
+          setDestination('/(auth)/sign-in');
+        } else {
+          setDestination('/(main)');
+        }
+      } catch {
+        if (mounted) setDestination('/(onboarding)');
       }
-    } catch {
-      setDestination('/(onboarding)');
-    }
-  };
+    };
+    checkInitialRoute();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   if (!destination) {
     return (

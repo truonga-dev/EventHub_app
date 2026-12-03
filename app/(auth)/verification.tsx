@@ -1,6 +1,6 @@
 /**
- * OTP Verification Screen
- * Figma: Auth / Verification
+ * OTP Verification Screen — Real OTP Verification & Resend Timer
+ * Figma: Auth / Verification (node 704:7485)
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -16,13 +16,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 import { Spacing, BorderRadius, Layout, Shadow } from '../../constants/Spacing';
 import { FontFamily, FontSize } from '../../constants/Typography';
+import { useEventStore } from '../../constants/eventStore';
 
 const OTP_LENGTH = 4;
 
 export default function VerificationScreen() {
   const router = useRouter();
+  const pendingVerification = useEventStore((state) => state.pendingVerification);
+  const verifyOtp = useEventStore((state) => state.verifyOtp);
+  const resendOtp = useEventStore((state) => state.resendOtp);
+
   const [otp, setOtp] = useState(['', '', '', '']);
   const [secondsLeft, setSecondsLeft] = useState(20);
+  const [errorMsg, setErrorMsg] = useState('');
   const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
 
   useEffect(() => {
@@ -33,19 +39,13 @@ export default function VerificationScreen() {
     return () => clearInterval(timer);
   }, [secondsLeft]);
 
-  const handleResend = () => {
-    setSecondsLeft(20);
-    setOtp(['', '', '', '']);
-    inputRefs.current[0]?.focus();
-    Alert.alert('Code Resent', 'A new 4-digit verification code has been sent.');
-  };
-
   const handleOtpChange = (value: string, index: number) => {
+    const clean = value.replace(/[^0-9]/g, '').slice(-1);
     const newOtp = [...otp];
-    newOtp[index] = value;
+    newOtp[index] = clean;
     setOtp(newOtp);
-    // Auto-advance to next input
-    if (value && index < OTP_LENGTH - 1) {
+    if (errorMsg) setErrorMsg('');
+    if (clean && index < OTP_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -56,11 +56,30 @@ export default function VerificationScreen() {
     }
   };
 
+  const handleResend = () => {
+    const newCode = resendOtp();
+    setSecondsLeft(20);
+    setOtp(['', '', '', '']);
+    setErrorMsg('');
+    inputRefs.current[0]?.focus();
+    if (newCode) {
+      Alert.alert('Đã gửi lại mã OTP', `Mã xác thực mới của bạn là: ${newCode}`);
+    }
+  };
+
   const handleContinue = () => {
-    if (otp.some((d) => !d.trim())) {
-      Alert.alert('Incomplete Code', 'Please enter all 4 digits of the verification code.');
+    const entered = otp.join('');
+    if (entered.length < OTP_LENGTH) {
+      setErrorMsg('Vui lòng nhập đầy đủ 4 chữ số của mã OTP.');
       return;
     }
+
+    const result = verifyOtp(entered);
+    if (!result.ok) {
+      setErrorMsg(result.error || 'Mã OTP không chính xác.');
+      return;
+    }
+
     router.replace('/(main)' as any);
   };
 
@@ -73,20 +92,37 @@ export default function VerificationScreen() {
 
       <Text style={styles.title}>Verification</Text>
       <Text style={styles.subtitle}>
-        We've send you the verification code on{' '}
-        <Text style={styles.phone}>+1 2620 0323 7631</Text>
+        We've sent you the verification code to{' '}
+        <Text style={styles.targetEmail}>
+          {pendingVerification?.email || 'your email'}
+        </Text>
       </Text>
+
+      {pendingVerification?.code ? (
+        <View style={styles.demoHintBox}>
+          <Ionicons name="information-circle-outline" size={16} color={Colors.primary} />
+          <Text style={styles.demoHintText}>
+            Mã OTP hiện tại: <Text style={styles.demoCode}>{pendingVerification.code}</Text>
+          </Text>
+        </View>
+      ) : null}
+
+      {errorMsg ? (
+        <View style={styles.errorBox}>
+          <Ionicons name="alert-circle" size={18} color={Colors.coral} />
+          <Text style={styles.errorText}>{errorMsg}</Text>
+        </View>
+      ) : null}
 
       {/* OTP Inputs */}
       <View style={styles.otpRow}>
         {Array.from({ length: OTP_LENGTH }).map((_, i) => (
           <TextInput
             key={i}
-            ref={(ref) => { inputRefs.current[i] = ref; }}
-            style={[
-              styles.otpBox,
-              otp[i] ? styles.otpBoxFilled : {},
-            ]}
+            ref={(ref) => {
+              inputRefs.current[i] = ref;
+            }}
+            style={[styles.otpBox, otp[i] ? styles.otpBoxFilled : {}]}
             value={otp[i]}
             onChangeText={(v) => handleOtpChange(v, i)}
             onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, i)}
@@ -99,9 +135,12 @@ export default function VerificationScreen() {
       </View>
 
       {/* Continue Button */}
-      <TouchableOpacity style={styles.continueBtn} onPress={handleContinue} activeOpacity={0.8}>
+      <TouchableOpacity style={styles.continueBtn} onPress={handleContinue} activeOpacity={0.85}>
+        <View style={{ width: 28 }} />
         <Text style={styles.continueBtnText}>CONTINUE</Text>
-        <Ionicons name="arrow-forward" size={18} color={Colors.white} />
+        <View style={styles.arrowCircle}>
+          <Ionicons name="arrow-forward" size={16} color={Colors.white} />
+        </View>
       </TouchableOpacity>
 
       {/* Resend */}
@@ -148,11 +187,46 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     color: Colors.textSecondary,
     lineHeight: 22,
-    marginBottom: Spacing['2xl'],
+    marginBottom: Spacing.md,
   },
-  phone: {
+  targetEmail: {
     fontFamily: FontFamily.semiBold,
     color: Colors.textPrimary,
+  },
+  demoHintBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(86, 105, 255, 0.08)',
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: Spacing.lg,
+  },
+  demoHintText: {
+    fontFamily: FontFamily.regular,
+    fontSize: FontSize.sm,
+    color: Colors.primary,
+  },
+  demoCode: {
+    fontFamily: FontFamily.bold,
+    letterSpacing: 2,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(240, 99, 90, 0.1)',
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: Spacing.md,
+  },
+  errorText: {
+    flex: 1,
+    fontFamily: FontFamily.medium,
+    fontSize: FontSize.sm,
+    color: Colors.coral,
   },
   otpRow: {
     flexDirection: 'row',
@@ -177,19 +251,28 @@ const styles = StyleSheet.create({
   continueBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.xl,
-    height: Layout.buttonHeight,
-    gap: Spacing.sm,
+    borderRadius: 15,
+    height: 58,
+    paddingHorizontal: 14,
+    marginHorizontal: Spacing.md,
     ...Shadow.lg,
     marginBottom: Spacing.xl,
   },
   continueBtnText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: FontSize.base,
+    fontFamily: FontFamily.medium,
+    fontSize: 16,
     color: Colors.white,
     letterSpacing: 1,
+  },
+  arrowCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#3D56F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resendRow: {
     flexDirection: 'row',

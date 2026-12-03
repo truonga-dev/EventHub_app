@@ -46,6 +46,9 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
   const router = useRouter();
   const user = useEventStore((state) => state.user);
   const upgradePro = useEventStore((state) => state.upgradePro);
+  const signOut = useEventStore((state) => state.signOut);
+  const conversations = useEventStore((state) => state.conversations);
+  const unreadMessagesCount = conversations.reduce((sum, c) => sum + c.unread, 0);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -83,6 +86,7 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
     onClose();
     setTimeout(() => {
       if (isSignOut) {
+        signOut();
         router.replace(route as any);
       } else {
         router.push(route as any);
@@ -143,9 +147,9 @@ export default function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
                 >
                   <View style={styles.iconWrapper}>
                     <Ionicons name={item.icon as any} size={22} color="#767676" />
-                    {item.badge ? (
+                    {item.id === 'message' && unreadMessagesCount > 0 ? (
                       <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{item.badge}</Text>
+                        <Text style={styles.badgeText}>{unreadMessagesCount}</Text>
                       </View>
                     ) : null}
                   </View>

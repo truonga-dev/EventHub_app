@@ -1,5 +1,5 @@
 /**
- * Messages Screen — Organizer & Friend Chats
+ * Messages Screen — Real Interactive Organizer & Friend Chat
  */
 import React, { useState } from 'react';
 import {
@@ -10,7 +10,9 @@ import {
   Image,
   TouchableOpacity,
   TextInput,
-  Alert,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,46 +20,33 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
 import { Spacing, BorderRadius, Layout } from '../constants/Spacing';
 import { FontFamily, FontSize } from '../constants/Typography';
-
-const INITIAL_CHATS = [
-  {
-    id: 'm1',
-    name: 'Ashfak Sayem',
-    lastMessage: 'See you at the International Band Music Concert!',
-    time: '2m ago',
-    unread: 2,
-    avatar: 'https://i.pravatar.cc/150?img=11',
-  },
-  {
-    id: 'm2',
-    name: 'David Silbia',
-    lastMessage: 'Are you joining Jo Malone London event?',
-    time: '15m ago',
-    unread: 1,
-    avatar: 'https://i.pravatar.cc/150?img=12',
-  },
-  {
-    id: 'm3',
-    name: 'Joan Baker',
-    lastMessage: 'Thanks for the invite! Count me in.',
-    time: '1h ago',
-    unread: 0,
-    avatar: 'https://i.pravatar.cc/150?img=13',
-  },
-];
+import { useEventStore } from '../constants/eventStore';
 
 export default function MessagesScreen() {
   const router = useRouter();
-  const [search, setSearch] = useState('');
-  const [chats, setChats] = useState(INITIAL_CHATS);
+  const conversations = useEventStore((state) => state.conversations);
+  const sendMessage = useEventStore((state) => state.sendMessage);
+  const markConversationRead = useEventStore((state) => state.markConversationRead);
 
-  const filtered = chats.filter((c) =>
+  const [search, setSearch] = useState('');
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+
+  const filtered = conversations.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleOpenChat = (id: string, name: string, lastMessage: string) => {
-    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
-    Alert.alert(name, lastMessage, [{ text: 'Close' }]);
+  const activeChat = conversations.find((c) => c.id === activeChatId) || null;
+
+  const handleOpenChat = (id: string) => {
+    markConversationRead(id);
+    setActiveChatId(id);
+  };
+
+  const handleSend = () => {
+    if (!activeChatId || !draft.trim()) return;
+    sendMessage(activeChatId, draft);
+    setDraft('');
   };
 
   return (
@@ -84,32 +73,92 @@ export default function MessagesScreen() {
         data={filtered}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.chatRow}
-            activeOpacity={0.75}
-            onPress={() => handleOpenChat(item.id, item.name, item.lastMessage)}
-          >
-            <Image source={{ uri: item.avatar }} style={styles.avatar} />
-            <View style={styles.chatBody}>
-              <View style={styles.topRow}>
-                <Text style={styles.name}>{item.name}</Text>
-                <Text style={styles.time}>{item.time}</Text>
+        renderItem={({ item }) => {
+          const lastMsg = item.messages[item.messages.length - 1];
+          return (
+            <TouchableOpacity
+              style={styles.chatRow}
+              activeOpacity={0.75}
+              onPress={() => handleOpenChat(item.id)}
+            >
+              <Image source={{ uri: item.avatar }} style={styles.avatar} />
+              <View style={styles.chatBody}>
+                <View style={styles.topRow}>
+                  <Text style={styles.name}>{item.name}</Text>
+                  <Text style={styles.time}>{lastMsg?.time || ''}</Text>
+                </View>
+                <View style={styles.bottomRow}>
+                  <Text style={styles.preview} numberOfLines={1}>
+                    {lastMsg?.sender === 'me' ? `You: ${lastMsg.text}` : lastMsg?.text || ''}
+                  </Text>
+                  {item.unread > 0 && (
+                    <View style={styles.unreadBadge}>
+                      <Text style={styles.unreadText}>{item.unread}</Text>
+                    </View>
+                  )}
+                </View>
               </View>
-              <View style={styles.bottomRow}>
-                <Text style={styles.preview} numberOfLines={1}>
-                  {item.lastMessage}
-                </Text>
-                {item.unread > 0 && (
-                  <View style={styles.unreadBadge}>
-                    <Text style={styles.unreadText}>{item.unread}</Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          );
+        }}
       />
+
+      {/* Interactive Chat Room Modal */}
+      <Modal
+        visible={!!activeChat}
+        animationType="slide"
+        onRequestClose={() => setActiveChatId(null)}
+      >
+        <SafeAreaView style={styles.safeArea}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={styles.chatHeader}>
+              <TouchableOpacity onPress={() => setActiveChatId(null)} style={styles.iconBtn}>
+                <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
+              </TouchableOpacity>
+              {activeChat && <Image source={{ uri: activeChat.avatar }} style={styles.chatAvatar} />}
+              <Text style={styles.chatTitle}>{activeChat?.name}</Text>
+            </View>
+
+            <FlatList
+              data={activeChat?.messages || []}
+              keyExtractor={(m) => m.id}
+              contentContainerStyle={styles.messagesList}
+              renderItem={({ item }) => {
+                const isMe = item.sender === 'me';
+                return (
+                  <View style={[styles.bubbleRow, isMe && styles.bubbleRowMe]}>
+                    <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleOther]}>
+                      <Text style={[styles.bubbleText, isMe && styles.bubbleTextMe]}>
+                        {item.text}
+                      </Text>
+                      <Text style={[styles.bubbleTime, isMe && styles.bubbleTimeMe]}>
+                        {item.time}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }}
+            />
+
+            <View style={styles.composerRow}>
+              <TextInput
+                style={styles.composerInput}
+                placeholder="Type a message..."
+                placeholderTextColor={Colors.textHint}
+                value={draft}
+                onChangeText={setDraft}
+                onSubmitEditing={handleSend}
+              />
+              <TouchableOpacity style={styles.sendBtn} onPress={handleSend}>
+                <Ionicons name="send" size={18} color={Colors.white} />
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -167,4 +216,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   unreadText: { fontFamily: FontFamily.bold, fontSize: 11, color: Colors.white },
+  chatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Layout.screenPaddingH,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+    gap: 12,
+  },
+  chatAvatar: { width: 38, height: 38, borderRadius: 19 },
+  chatTitle: { fontFamily: FontFamily.semiBold, fontSize: 17, color: Colors.textPrimary },
+  messagesList: { padding: Layout.screenPaddingH, gap: 12 },
+  bubbleRow: { flexDirection: 'row', justifyContent: 'flex-start' },
+  bubbleRowMe: { justifyContent: 'flex-end' },
+  bubble: {
+    maxWidth: '78%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+  },
+  bubbleOther: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderBottomLeftRadius: 4,
+  },
+  bubbleMe: {
+    backgroundColor: Colors.primary,
+    borderBottomRightRadius: 4,
+  },
+  bubbleText: { fontFamily: FontFamily.regular, fontSize: 14, color: Colors.textPrimary, lineHeight: 20 },
+  bubbleTextMe: { color: Colors.white },
+  bubbleTime: { fontFamily: FontFamily.regular, fontSize: 10, color: Colors.textSecondary, marginTop: 4, alignSelf: 'flex-end' },
+  bubbleTimeMe: { color: 'rgba(255,255,255,0.75)' },
+  composerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Layout.screenPaddingH,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+    gap: 10,
+  },
+  composerInput: {
+    flex: 1,
+    height: 46,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Colors.backgroundSecondary,
+    paddingHorizontal: 16,
+    fontFamily: FontFamily.regular,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

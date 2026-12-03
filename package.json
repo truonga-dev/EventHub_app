@@ -1,6 +1,12 @@
 {
   "name": "eventhubapp",
   "version": "1.0.0",
+  "description": "EventHub — Cross-platform mobile event discovery and ticket booking app built with Expo SDK 58 and React Native.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/truonga-dev/EventHub_app.git"
+  },
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",

@@ -14,9 +14,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Spacing, BorderRadius } from '../../constants/Spacing';
 import { FontFamily, FontSize } from '../../constants/Typography';
+import { useEventStore } from '../../constants/eventStore';
 
 const { width, height } = Dimensions.get('window');
 
@@ -57,6 +57,7 @@ const SLIDES: Slide[] = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const isAuthenticated = useEventStore((state) => state.isAuthenticated);
   const flatListRef = useRef<FlatList>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -76,15 +77,17 @@ export default function OnboardingScreen() {
     }
   };
 
-  const handleSkip = async () => {
+  const finishOnboarding = async () => {
     await AsyncStorage.setItem('hasSeenOnboarding', 'true');
-    router.replace('/(auth)/sign-in');
+    if (isAuthenticated) {
+      router.replace('/(main)' as any);
+    } else {
+      router.replace('/(auth)/sign-in');
+    }
   };
 
-  const handleGetStarted = async () => {
-    await AsyncStorage.setItem('hasSeenOnboarding', 'true');
-    router.replace('/(auth)/sign-in');
-  };
+  const handleSkip = finishOnboarding;
+  const handleGetStarted = finishOnboarding;
 
   const renderSlide = ({ item }: { item: Slide }) => (
     <View style={styles.slide}>

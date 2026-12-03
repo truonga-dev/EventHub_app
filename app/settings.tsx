@@ -70,6 +70,13 @@ export default function SettingsScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.row}
+          onPress={() => router.push('/(onboarding)' as any)}
+        >
+          <Text style={styles.rowText}>View Onboarding</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textHint} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.row}
           onPress={() => Alert.alert('EventHub', 'Version 1.0.0 (Expo SDK 58 • MIT License)')}
         >
           <Text style={styles.rowText}>About EventHub</Text>

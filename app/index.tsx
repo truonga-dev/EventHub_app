@@ -16,18 +16,16 @@ export default function Index() {
     let mounted = true;
     const checkInitialRoute = async () => {
       try {
-        const hasSeenOnboarding = await AsyncStorage.getItem('hasSeenOnboarding');
         const userToken = await AsyncStorage.getItem('userToken');
 
         await new Promise((resolve) => setTimeout(resolve, 1200));
 
         if (!mounted) return;
-        if (!hasSeenOnboarding) {
-          setDestination('/(onboarding)');
-        } else if (!userToken) {
-          setDestination('/(auth)/sign-in');
-        } else {
+        if (userToken) {
           setDestination('/(main)');
+        } else {
+          // Show Onboarding before Sign In whenever user is not signed in
+          setDestination('/(onboarding)');
         }
       } catch {
         if (mounted) setDestination('/(onboarding)');
